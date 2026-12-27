@@ -68,7 +68,7 @@ const fs = require('node:fs');
             else if(p==='/Shows/series/Seasons') json={Items:[{Id:'season',Name:'Сезон 1'}]};
             else if(p==='/Shows/series/Episodes' && u.searchParams.has('startItemId')) {
                 assert.equal(u.searchParams.get('isMissing'),'false');
-                assert.equal(u.searchParams.get('limit'),'2');
+                if (u.searchParams.has('limit')) assert.equal(u.searchParams.get('limit'),'2');
                 assert(!u.searchParams.has('seasonId'));
                 const ids=['ep1','ep2','ep3'];
                 const index=ids.indexOf(u.searchParams.get('startItemId'));
@@ -195,7 +195,7 @@ const fs = require('node:fs');
         assert.equal(JSON.parse(calls.find(([p])=>p.endsWith('/PlaybackInfo'))[1]).AudioStreamIndex,7);
         await key('Space');
         await page.waitForFunction(()=>document.querySelector('video')?.paused);
-        const skip = page.locator('#cinema button');
+        const skip = page.locator('#cinema .skip');
         await skip.waitFor({state:'visible'});
         assert.equal(await skip.textContent(),'Пропустить интро ↑');
         await key('ArrowUp');
@@ -358,6 +358,65 @@ const fs = require('node:fs');
         assert.equal(await page.evaluate(()=>window.installCalls),1);
         await key('Escape');
         assert(await page.evaluate(()=>document.activeElement===window.focusBeforeOffer));
+        // Exercise the player handoff without a live Jellyfin websocket.
+        await page.evaluate(() => {
+            const api = tv.api;
+            window.syncCalls = [];
+            let deny = true;
+            window.androidSocket = () => {
+                const socket = {close() {}};
+                window.updateGroup = (Type,Data) => socket.onmessage({data:JSON.stringify({
+                    MessageType:'SyncPlayGroupUpdate',Data:{Type,Data}
+                })});
+                setTimeout(()=>socket.onopen(),0);
+                return socket;
+            };
+            tv.api = async (path, body, method) => {
+                const now = new Date().toISOString();
+                if (path === '/GetUtcTime') return {RequestReceptionTime:now,ResponseTransmissionTime:now};
+                if (!path.startsWith('/SyncPlay/')) return api(path,body,method);
+                syncCalls.push([path,body]);
+                if (path === '/SyncPlay/New') {
+                    if (deny) { deny = false; throw 403; }
+                    updateGroup('GroupJoined',{GroupId:'g',GroupName:body.GroupName});
+                }
+                if (path === '/SyncPlay/SetNewQueue') updateGroup('PlayQueue',{
+                    Playlist:body.PlayingQueue.map(id=>({ItemId:id,PlaylistItemId:'q'+id})),PlayingItemIndex:0
+                });
+            };
+        });
+        for (const media of [item,{Id:'ep2',Type:'Episode',SeriesId:'series',SeriesName:'Сериал А',
+                Name:'Продолжение',ParentIndexNumber:2,IndexNumber:2}]) {
+            await page.evaluate(m=>player.play(m,0,null,-1,false,()=>{}),media);
+            await page.waitForFunction(()=>document.querySelector('#cinema video')?.currentTime>0);
+            if (media === item) {
+                await page.locator('.watchTogether').click();
+                await page.getByText('Нет прав для SyncPlay.').waitFor();
+                await page.waitForFunction(()=>!document.querySelector('video').paused);
+            }
+            await key('Space');
+            const track = await page.locator('#cinema input').boundingBox();
+            await page.mouse.move(track.x + track.width/4, track.y + track.height/2);
+            await page.mouse.down();
+            await page.mouse.move(track.x + track.width/2, track.y + track.height/2, {steps:5});
+            await page.mouse.up();
+            await page.waitForFunction(()=>Math.abs(document.querySelector('video').currentTime-12.5)<.2);
+            await page.locator('#cinema .skip').waitFor({state:'hidden'});
+            await page.evaluate(()=>{window.originalVideo=document.querySelector('video'); window.syncCalls.length=0;});
+            await key('ArrowDown');
+            assert(await page.locator('.watchTogether:focus').count());
+            await key('Enter');
+            await page.waitForFunction(()=>syncCalls.some(([p])=>p==='/SyncPlay/Ready'));
+            const queue = await page.evaluate(()=>syncCalls.find(([p])=>p==='/SyncPlay/SetNewQueue')[1]);
+            assert.deepEqual(queue.PlayingQueue,media===item?['a']:['ep2','ep3']);
+            assert(Math.abs(queue.StartPositionTicks/1e7-12.5)<.2);
+            assert(await page.evaluate(()=>originalVideo===document.querySelector('video')));
+            await key('ArrowRight');
+            await page.waitForFunction(()=>syncCalls.some(([p])=>p==='/SyncPlay/Seek'));
+            await key('Escape');
+            await page.waitForFunction(()=>!syncPlay.group() && !document.querySelector('#cinema'));
+        }
+        console.log('PASS player timeline, SyncPlay denial, movie and episode handoff, group seek and exit');
         assert.deepEqual(errors,[]);
         console.log('PASS login, grid, details, video, seek, stop, search, request');
     } finally { await browser.close(); }

@@ -31,7 +31,6 @@ public final class MainActivity extends Activity {
     private FrameLayout root;
     private WebView catalogue, fullWeb;
     private PlayerView surface;
-    private TextView bar, skip;
     private ExoPlayer player;
     private int ticket;
     private String profile = "null";
@@ -42,7 +41,6 @@ public final class MainActivity extends Activity {
     private WebSocket syncSocket;
     private int syncId;
     private boolean foreground;
-    private final Runnable hide = () -> bar.setVisibility(View.GONE);
     private final Runnable tick = new Runnable() {
         public void run() {
             if (player == null) return;
@@ -75,10 +73,8 @@ public final class MainActivity extends Activity {
         surface = new PlayerView(this);
         surface.setUseController(false);
         surface.setVisibility(View.GONE);
-        root.addView(surface);
-        bar = label(Gravity.BOTTOM);
-        skip = label(Gravity.TOP);
-        skip.setOnClickListener(v -> js("window.androidKey && androidKey(38,false)"));
+        root.addView(surface, 0);
+        catalogue.setBackgroundColor(Color.TRANSPARENT);
         catalogue.requestFocus();
         catalogue.loadUrl("https://appassets.androidplatform.net/assets/index.html");
     }
@@ -93,18 +89,6 @@ public final class MainActivity extends Activity {
         settings.setAllowContentAccess(false);
         root.addView(v);
         return v;
-    }
-
-    private TextView label(int gravity) {
-        TextView t = new TextView(this);
-        t.setTextColor(Color.WHITE);
-        t.setTextSize(19);
-        t.setGravity(Gravity.CENTER);
-        t.setBackgroundColor(0xbb000000);
-        t.setPadding(20, 20, 20, 20);
-        t.setVisibility(View.GONE);
-        root.addView(t, new FrameLayout.LayoutParams(-1, -2, gravity));
-        return t;
     }
 
     private void js(String script) {
@@ -153,14 +137,11 @@ public final class MainActivity extends Activity {
 
     private void release() {
         ui.removeCallbacks(tick);
-        ui.removeCallbacks(hide);
         surface.setKeepScreenOn(false);
         surface.setPlayer(null);
         if (player != null) player.release();
         player = null;
         surface.setVisibility(View.GONE);
-        hide.run();
-        skip.setVisibility(View.GONE);
     }
 
     private void begin(int id, Uri url, long start) {
@@ -276,15 +257,6 @@ public final class MainActivity extends Activity {
             ui.post(() -> { if (id == ticket && player != null) player.seekTo(pos); });
         }
         @JavascriptInterface public void stop(int id) { ui.post(() -> { if (id == ticket) release(); }); }
-        @JavascriptInterface public void caption(String text, boolean paused) {
-            ui.post(() -> {
-                if (player == null) return;
-                bar.setText(text);
-                bar.setVisibility(View.VISIBLE);
-                ui.removeCallbacks(hide);
-                if (!paused) ui.postDelayed(hide, 3000);
-            });
-        }
         @JavascriptInterface public void checkCredits(int id, long ms) {
             ui.post(() -> {
                 if (player == null || ticket != id) return;
@@ -314,12 +286,6 @@ public final class MainActivity extends Activity {
         private void creditsResult(int id, long ms, boolean ready) {
             if (player != null && id == ticket)
                 js("window.androidCredits && androidCredits(" + id + "," + ms + "," + ready + ")");
-        }
-        @JavascriptInterface public void skipLabel(String text) {
-            ui.post(() -> {
-                skip.setText(text);
-                skip.setVisibility(!text.isEmpty() && player != null ? View.VISIBLE : View.GONE);
-            });
         }
         @JavascriptInterface public void reloadCatalogue() {
             ui.post(() -> { if (!isDestroyed()) catalogue.reload(); });

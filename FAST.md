@@ -2,8 +2,8 @@
 
 | Устройство | Установочный файл | Исходный код |
 | --- | --- | --- |
-| Телевизоры и проекторы LG с webOS | [Скачать IPK 1.6.2](https://github.com/shehatesdenis/jellyfin-fast/releases/download/v1.6.2/org.jellyfin.webos.fast_1.6.2_all.ipk) | [main](https://github.com/shehatesdenis/jellyfin-fast/tree/main) |
-| Android TV и Google TV с Android 7.0 или новее | [Скачать подписанный APK 1.6.2 Preview](https://github.com/shehatesdenis/jellyfin-fast/releases/download/android-tv-v1.6.2/Jellyfin-Fast-Android-TV-1.6.2.apk) | [android-tv](https://github.com/shehatesdenis/jellyfin-fast/tree/android-tv) |
+| Телевизоры и проекторы LG с webOS | [Скачать IPK 1.6.3](https://github.com/shehatesdenis/jellyfin-fast/releases/download/v1.6.3/org.jellyfin.webos.fast_1.6.3_all.ipk) | [main](https://github.com/shehatesdenis/jellyfin-fast/tree/main) |
+| Android TV и Google TV с Android 7.0 или новее | [Скачать подписанный APK 1.6.3 Preview](https://github.com/shehatesdenis/jellyfin-fast/releases/download/android-tv-v1.6.3/Jellyfin-Fast-Android-TV-1.6.3.apk) | [android-tv](https://github.com/shehatesdenis/jellyfin-fast/tree/android-tv) |
 
 ## Установка на webOS
 
@@ -11,7 +11,7 @@
 
 ## Установка на Android TV и Google TV
 
-Перенесите APK на телевизор или приставку и откройте его в файловом менеджере. Если Android запросит разрешение на установку приложений из этого источника, разрешите установку для файлового менеджера. После установки разрешение можно отозвать. Для обновления через ADB на сопряжённом устройстве выполните `adb install -r Jellyfin-Fast-Android-TV-1.6.2.apk`. Идентификатор приложения — `org.jellyfin.fasttv`.
+Перенесите APK на телевизор или приставку и откройте его в файловом менеджере. Если Android запросит разрешение на установку приложений из этого источника, разрешите установку для файлового менеджера. После установки разрешение можно отозвать. Для обновления через ADB на сопряжённом устройстве выполните `adb install -r Jellyfin-Fast-Android-TV-1.6.3.apk`. Идентификатор приложения — `org.jellyfin.fasttv`.
 
 ## Первое подключение
 
@@ -43,7 +43,9 @@ DNS применяется к именам Jellyfin и сервиса QR-вхо�
 
 ## Совместный просмотр
 
-Откройте «Профиль → SyncPlay». Укажите название и нажмите «Создать группу» или выберите «Войти» у нужной группы. По умолчанию группа получает имя пользователя. Для совместного просмотра нужны доступ к SyncPlay и видео на одном сервере Jellyfin. Обратный прокси должен пропускать WebSocket на `/socket`.
+Чтобы создать группу прямо во время просмотра, нажмите ↓ и OK или выберите кнопку SyncPlay указателем. Группа получит имя пользователя и начнёт просмотр с текущей позиции. Для сериала в очередь попадут и следующие серии. Стрелка ↑ возвращает управление плееру без создания группы.
+
+Чтобы войти в группу или задать своё название, откройте «Профиль → SyncPlay». Укажите название и нажмите «Создать группу» или выберите «Войти» у нужной группы. По умолчанию группа получает имя пользователя. Для совместного просмотра нужны доступ к SyncPlay и видео на одном сервере Jellyfin. Обратный прокси должен пропускать WebSocket на `/socket`.
 
 Вернитесь в каталог и откройте фильм или серию. Участники могут ставить видео на паузу, возобновлять просмотр, перематывать и пропускать интро. Аудиодорожка остаётся индивидуальной. Back во время просмотра отключает этот телевизор от группы. После потери связи зайдите в группу заново.
 

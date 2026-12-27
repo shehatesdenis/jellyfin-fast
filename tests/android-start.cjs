@@ -41,8 +41,7 @@ const profile = {server:'demo',jellyfin:'https://library.test',local:'https://li
                     let ticket;
                     Object.assign(FastTV, {
                         play(id) { ticket=id; window.androidPlayback(id,'playing',1000,25000); },
-                        caption() {}, pause() {}, stop() {},
-                        skipLabel(label) { log.push(label); },
+                        pause() {}, stop() {},
                         seek(id,ms) { log.push(ms); window.androidPlayback(id,'seeked',ms,25000); }
                     });
                     window.tv = {
@@ -56,30 +55,39 @@ const profile = {server:'demo',jellyfin:'https://library.test',local:'https://li
                     };
                     player.play({Id:'movie',Name:'Movie',Type:'Movie'},0,undefined,-1,false,()=>{});
                     await Promise.resolve();
+                    const skip = () => log.push(document.querySelector('#cinema .skip').textContent);
+                    if (getComputedStyle(document.querySelector('#cinema')).backgroundColor !== 'rgba(0, 0, 0, 0)') throw Error('opaque overlay');
+                    androidKey(40,false);
+                    if (!document.activeElement.matches('.watchTogether')) throw Error('SyncPlay focus');
                     androidKey(38,false);
-                    androidKey(39,false);
-                    androidKey(38,false);
+                    skip();
+                    androidKey(38,false); skip();
+                    androidKey(39,false); skip();
+                    androidKey(38,false); skip();
                     player.stop();
                     for (const action of ['next','ended','back']) {
                         const episode={Id:'ep1',Name:'Episode',Type:'Episode',SeriesId:'s',RunTimeTicks:250000000};
                         const finished=new Promise(resolve=>player.play(episode,0,undefined,-1,false,
                             (error,ticks,retry,next)=>resolve([error,ticks,next])));
                         await new Promise(resolve=>setTimeout(resolve,0));
+                        skip();
                         if (action==='ended') window.androidPlayback(ticket,'ended',25000,25000);
                         else {
                             if (action==='next') {
                                 FastTV.checkCredits = (id,ms)=>log.push(ms);
                                 window.androidPlayback(ticket,'timeupdate',16000,25000);
-                                window.androidCredits(ticket,16000,false);
-                                if (!document.querySelector('#cinema button').hidden) throw Error('early prompt');
+                                window.androidCredits(ticket,16000,false); skip();
+                                if (!document.querySelector('#cinema .skip').hidden) throw Error('early prompt');
                                 window.androidPlayback(ticket,'timeupdate',22000,25000);
                                 window.androidCredits(ticket,22000,true);
                                 delete FastTV.checkCredits;
                             } else window.androidPlayback(ticket,'timeupdate',16000,25000);
+                            skip();
                             androidKey(action==='next'?38:27,false);
                         }
                         log.push(await finished);
                     }
+                    if (document.body.classList.contains('nativeVideo')) throw Error('catalogue still hidden');
                     return log;
                 });
                 assert.deepEqual(events,['Пропустить интро ↑',6000,'',16000,'Пропустить титры ↑',21000,'',
