@@ -159,6 +159,12 @@ var player = (function () {
             remaining.textContent = total ? '−' + time(Math.max(0, total - seconds)) : '';
             slider.setAttribute('aria-valuetext', elapsed.textContent + ' из ' + time(total));
         }
+        function hideBar() {
+            clearTimeout(fade);
+            dragging = false;
+            if (bar.contains(document.activeElement)) overlay.focus();
+            bar.hidden = true;
+        }
         function show() {
             if (!alive) return;
             bar.hidden = false;
@@ -170,10 +176,7 @@ var player = (function () {
             label.textContent = connecting ? 'Подключение…' : sync ? 'SyncPlay · ' + syncPlay.group().GroupName : 'SyncPlay';
             detail.textContent = notice || (!started ? 'Загрузка…' : context);
             clearTimeout(fade);
-            if (!video.paused && !dragging && !connecting) fade = setTimeout(function () {
-                if (bar.contains(document.activeElement)) overlay.focus();
-                bar.hidden = true;
-            }, 3500);
+            if (!video.paused && !dragging && !connecting) fade = setTimeout(hideBar, 3500);
         }
         together.onclick = function () {
             if (!alive || !started || advancing || connecting || sync) return;
@@ -271,7 +274,11 @@ var player = (function () {
             e.preventDefault();
             e.stopPropagation();
             switch (e.keyCode) {
-                case 27: case 461: case 413: if (sync) sync.leave(); else finish(false); break;
+                case 27: case 461:
+                    if (e.repeat) return;
+                    if (started && !bar.hidden) return hideBar();
+                    // Fall through to Stop when the controls are already hidden.
+                case 413: if (sync) sync.leave(); else finish(false); break;
                 case 40:
                     show();
                     if (!together.disabled) together.focus();

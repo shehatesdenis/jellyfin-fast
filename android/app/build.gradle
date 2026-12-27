@@ -9,8 +9,8 @@ android {
         applicationId 'org.jellyfin.fasttv'
         minSdk 24
         targetSdk 35
-        versionCode 10603
-        versionName '1.6.3'
+        versionCode 10604
+        versionName '1.6.4'
         resValue "string", "fast_version", versionName
     }
     compileOptions {

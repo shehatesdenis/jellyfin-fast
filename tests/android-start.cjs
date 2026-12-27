@@ -83,7 +83,13 @@ const profile = {server:'demo',jellyfin:'https://library.test',local:'https://li
                                 delete FastTV.checkCredits;
                             } else window.androidPlayback(ticket,'timeupdate',16000,25000);
                             skip();
-                            androidKey(action==='next'?38:27,false);
+                            if (action==='next') androidKey(38,false);
+                            else {
+                                androidKey(461,false);
+                                androidKey(461,true);
+                                if (!document.querySelector('#cinema .playerBar')?.hidden) throw Error('Back did not hide controls');
+                                androidKey(461,false);
+                            }
                         }
                         log.push(await finished);
                     }

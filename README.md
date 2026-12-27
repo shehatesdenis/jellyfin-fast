@@ -8,7 +8,7 @@
 
 Browse with the remote, pick up where you left off, or watch together using SyncPlay.
 
-[**Download webOS IPK**](https://github.com/shehatesdenis/jellyfin-fast/releases/download/v1.6.3/org.jellyfin.webos.fast_1.6.3_all.ipk) · [**Download Android TV APK**](https://github.com/shehatesdenis/jellyfin-fast/releases/download/android-tv-v1.6.3/Jellyfin-Fast-Android-TV-1.6.3.apk)
+[**Download webOS IPK**](https://github.com/shehatesdenis/jellyfin-fast/releases/download/v1.6.4/org.jellyfin.webos.fast_1.6.4_all.ipk) · [**Download Android TV APK**](https://github.com/shehatesdenis/jellyfin-fast/releases/download/android-tv-v1.6.4/Jellyfin-Fast-Android-TV-1.6.4.apk)
 
 [Русская инструкция](FAST.md) · [Release notes](https://github.com/shehatesdenis/jellyfin-fast/releases) · [Build from source](#build-from-source)
 
@@ -16,8 +16,8 @@ Browse with the remote, pick up where you left off, or watch together using Sync
 
 | Device | Release | Source |
 | --- | --- | --- |
-| LG webOS TVs and projectors | [1.6.3 · IPK](https://github.com/shehatesdenis/jellyfin-fast/releases/tag/v1.6.3) | [main](https://github.com/shehatesdenis/jellyfin-fast/tree/main) |
-| Android TV and Google TV, Android 7.0 or later | [1.6.3 Preview · signed APK](https://github.com/shehatesdenis/jellyfin-fast/releases/tag/android-tv-v1.6.3) | [android-tv](https://github.com/shehatesdenis/jellyfin-fast/tree/android-tv) |
+| LG webOS TVs and projectors | [1.6.4 · IPK](https://github.com/shehatesdenis/jellyfin-fast/releases/tag/v1.6.4) | [main](https://github.com/shehatesdenis/jellyfin-fast/tree/main) |
+| Android TV and Google TV, Android 7.0 or later | [1.6.4 Preview · signed APK](https://github.com/shehatesdenis/jellyfin-fast/releases/tag/android-tv-v1.6.4) | [android-tv](https://github.com/shehatesdenis/jellyfin-fast/tree/android-tv) |
 
 Both editions use the same Russian-language catalogue. The grid displays up to 12 cards at a time and moves a single focus outline as you navigate. Android TV uses Media3 ExoPlayer. On webOS, the built-in player uses the device’s media engine.
 
@@ -33,7 +33,7 @@ Download the IPK above. Enable [Developer Mode](https://webostv.developer.lge.co
 
 Download the signed APK above, transfer it to your device and open it with a file manager. If prompted, allow that installer to install apps. You can revoke the permission afterwards. Keep Android System WebView up to date. The app ID is `org.jellyfin.fasttv`.
 
-With a paired device, you can also install or upgrade from a computer using `adb install -r Jellyfin-Fast-Android-TV-1.6.3.apk`.
+With a paired device, you can also install or upgrade from a computer using `adb install -r Jellyfin-Fast-Android-TV-1.6.4.apk`.
 
 ### Connect to Jellyfin
 
@@ -50,13 +50,14 @@ Anyone with the remote can select a saved viewer. **Выйти из аккаун
 | Browse movies, series, favourites and search | Left/Right moves between sections. Press OK, then Down to enter a section. |
 | Resume a movie or episode | Open **Продолжить**. Series posters show the episode title, season, episode number and progress. |
 | Pause or resume | Press OK during playback. |
+| Hide controls or exit | Back hides the visible playback bar. When it is hidden, Back stops playback and returns to the menu. |
 | Seek ten seconds | Press Left or Right during playback. |
 | Skip an intro in a movie or episode | Press Up when **Пропустить интро** appears. |
 | Start the next episode early | Press Up during the credits when **Запуск следующей серии** appears. |
 | Skip movie credits | Press Up when **Пропустить титры** appears. |
 | Choose audio or subtitles | Open **Звук** or **Субтитры** on the details screen. |
 
-The next available episode starts automatically when playback ends, including across seasons and in SyncPlay. Back stops playback. Jellyfin segment markers control when the buttons appear. Autoplay also works without markers. The last episode has no next button.
+The next available episode starts automatically when playback ends, including across seasons and in SyncPlay. Jellyfin segment markers control when the buttons appear. Autoplay also works without markers. The last episode has no next button.
 
 The app remembers your audio choice across seasons on this device for each server and viewer. It matches track names and metadata even when the stream index changes. If a match is missing or ambiguous, the episode uses automatic selection and keeps the preference for later episodes. Choose **Авто** to clear it.
 
@@ -68,7 +69,7 @@ The app remembers your audio choice across seasons on this device for each serve
 
 During playback, press **Down**, then **OK** on SyncPlay to create a group at the current position. The group uses your viewer name. For a series, the following episodes are queued automatically. Press **Up** to leave the button without starting a group.
 
-Open **Профиль → SyncPlay** to create or join a group on the same Jellyfin server. Pick a movie or episode in the catalogue. Pause, resume, seek and skip apply to the group. Each viewer chooses their own audio track. Back during playback disconnects this TV.
+Open **Профиль → SyncPlay** to create or join a group on the same Jellyfin server. Pick a movie or episode in the catalogue. Pause, resume, seek and skip apply to the group. Each viewer chooses their own audio track. Back disconnects this TV only when the playback bar is hidden.
 
 Your Jellyfin user needs SyncPlay access. If you use a reverse proxy, allow WebSocket upgrades on `/socket`.
 
