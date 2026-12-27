@@ -41,12 +41,31 @@ var player = (function () {
         var skip = document.createElement('button');
         skip.hidden = true;
         overlay.appendChild(video);
-        if (window.androidVideo) video = window.androidVideo();
+        if (window.androidVideo) {
+            document.body.classList.add('nativeVideo');
+            video = window.androidVideo();
+        }
         overlay.appendChild(bar);
         overlay.appendChild(skip);
         document.body.appendChild(overlay);
         overlay.focus();
-        bar.textContent = 'Загрузка…';
+        bar.className = 'playerBar';
+        skip.className = 'skip';
+        bar.innerHTML = '<div class="playerRow"><button class="playToggle"></button>' +
+            '<div class="nowPlaying"><small></small><strong></strong></div>' +
+            '<button class="watchTogether"><svg viewBox="0 0 32 24" aria-hidden="true">' +
+            '<circle cx="12" cy="7" r="5"/><path d="M2 22v-2a10 7 0 0 1 20 0v2Z M20 3a5 5 0 1 1 0 9 8 8 0 0 0 0-9 M22 14q9 0 9 8h-7q1-5-2-8"/></svg>' +
+            '<span>SyncPlay</span></button></div>' +
+            '<input aria-label="Перемотка" type="range" min="0" max="10000" value="0">' +
+            '<div class="playerRow times"><span></span><span></span></div>';
+        var playButton = bar.querySelector('.playToggle'), together = bar.querySelector('.watchTogether');
+        var label = together.querySelector('span'), slider = bar.querySelector('input');
+        var elapsed = bar.querySelector('.times span'), remaining = bar.querySelector('.times span:last-child');
+        var detail = bar.querySelector('small'), title = bar.querySelector('strong');
+        var connecting = false, dragging = false, notice = '';
+        title.textContent = item.Name;
+        detail.textContent = 'Загрузка…';
+        together.disabled = playButton.disabled = slider.disabled = true;
         var alive = true, started = false, report, fade, source, info, direct, timer;
         var segments = [], activeSegment, queue, nextId, advancing = false;
         var episode = item.Type === 'Episode';
@@ -68,6 +87,7 @@ var player = (function () {
             if (!alive) return;
             alive = false;
             current = null;
+            if (connecting) syncPlay.leave();
             clearTimeout(timer);
             clearInterval(report);
             clearTimeout(stall);
@@ -82,7 +102,9 @@ var player = (function () {
             video.load();
             var advance = completed && queue && stopped && !document.hidden;
             function remove() {
-                if (overlay.parentNode) overlay.parentNode.removeChild(overlay);
+                if (!overlay.parentNode) return;
+                overlay.parentNode.removeChild(overlay);
+                if (window.androidVideo) document.body.classList.remove('nativeVideo');
             }
             if (advance) {
                 skip.hidden = video.hidden = true;
@@ -122,14 +144,74 @@ var player = (function () {
                     (video.duration > 0 && video.duration - video.currentTime < 1))) position = endPosition();
             finish(false);
         };
-        function show() {
-            bar.hidden = false;
-            bar.textContent = (sync ? 'SyncPlay  ·  ' : '') + (video.paused ? 'Ⅱ  ' : '▶  ') + item.Name + '    ' + time(video.currentTime) +
-                '  /  ' + time(item.RunTimeTicks / 1e7 || video.duration) + '     ◀ 10 с ▶';
-            clearTimeout(fade);
-            if (window.FastTV) window.FastTV.caption(bar.textContent, video.paused);
-            if (!video.paused) fade = setTimeout(function () { bar.hidden = true; }, 3000);
+        var context = episode ? [item.SeriesName, item.ParentIndexNumber != null && 'Сезон ' + item.ParentIndexNumber,
+            item.IndexNumber != null && 'Серия ' + item.IndexNumber].filter(Boolean).join('  ·  ') : '';
+        function duration() {
+            return isFinite(video.duration) && video.duration > 0 ? video.duration : item.RunTimeTicks / 1e7 || 0;
         }
+        function timeline() {
+            var total = duration();
+            if (!dragging) slider.value = total ? Math.round(video.currentTime / total * 10000) : 0;
+            var seconds = dragging ? total * slider.value / 10000 : video.currentTime;
+            slider.disabled = !started || !total || connecting;
+            slider.style.backgroundSize = slider.value / 100 + '% 100%, 100% 100%';
+            elapsed.textContent = time(seconds);
+            remaining.textContent = total ? '−' + time(Math.max(0, total - seconds)) : '';
+            slider.setAttribute('aria-valuetext', elapsed.textContent + ' из ' + time(total));
+        }
+        function show() {
+            if (!alive) return;
+            bar.hidden = false;
+            timeline();
+            playButton.disabled = !started || connecting;
+            playButton.className = 'playToggle' + (video.paused ? ' paused' : '');
+            playButton.setAttribute('aria-label', video.paused ? 'Воспроизвести' : 'Пауза');
+            together.disabled = !started || connecting || !!sync;
+            label.textContent = connecting ? 'Подключение…' : sync ? 'SyncPlay · ' + syncPlay.group().GroupName : 'SyncPlay';
+            detail.textContent = notice || (!started ? 'Загрузка…' : context);
+            clearTimeout(fade);
+            if (!video.paused && !dragging && !connecting) fade = setTimeout(function () {
+                if (bar.contains(document.activeElement)) overlay.focus();
+                bar.hidden = true;
+            }, 3500);
+        }
+        together.onclick = function () {
+            if (!alive || !started || advancing || connecting || sync) return;
+            overlay.focus();
+            var wasPlaying = !video.paused;
+            connecting = true;
+            notice = '';
+            video.pause();
+            show();
+            tv.startSync(item, Math.round(video.currentTime * 1e7), function (controls, onStop) {
+                done = onStop;
+                connecting = false;
+                sync = controls;
+                sync.start(video, seek, resume);
+                updateSkip();
+                show();
+            }, function (reason) {
+                connecting = false;
+                if (!alive) return;
+                notice = reason || '';
+                if (wasPlaying && !document.hidden) resume();
+                show();
+            });
+        };
+        bar.onclick = function (e) { e.stopPropagation(); };
+        playButton.onclick = function () { overlay.focus(); toggle(!video.paused); };
+        slider.oninput = function () { dragging = true; show(); };
+        slider.onchange = function () {
+            var target = duration() * slider.value / 10000;
+            dragging = false;
+            overlay.focus();
+            requestSeek(target);
+            show();
+        };
+        slider.onblur = function () { if (dragging) { dragging = false; show(); } };
+        overlay.onmousemove = function () {
+            if (started && !advancing && !dragging && (bar.hidden || !video.paused)) show();
+        };
         function resume() {
             var p = video.play();
             if (p) p.catch(function (err) {
@@ -139,23 +221,24 @@ var player = (function () {
         function seek(seconds) {
             if (!video.readyState) return;
             video.currentTime = Math.max(0, Math.min(video.duration || Infinity, seconds));
+            updateSkip();
             show();
         }
         function requestSeek(seconds) {
-            if (!started || advancing) return;
+            if (!started || advancing || connecting) return;
             seconds = Math.max(0, Math.min(video.duration || Infinity, seconds));
             if (sync && video.duration > 0 && seconds >= video.duration) return ended();
             if (sync) sync.request('Seek', seconds);
             else seek(seconds);
         }
         function toggle(pause) {
-            if (!source || advancing) return;
+            if (!source || advancing || connecting) return;
             if (sync) return sync.request(pause ? 'Pause' : 'Unpause');
             if (pause) video.pause(); else resume();
         }
         overlay.onclick = function () { toggle(!video.paused); };
         function updateSkip() {
-            if (!alive || !started) return;
+            if (!alive || !started || advancing) return;
             var ticks = Math.round(video.currentTime * 1e7);
             var active;
             for (var i = 0; i < segments.length; i++) {
@@ -174,12 +257,11 @@ var player = (function () {
             skip.hidden = !active;
             skip.textContent = !active ? '' : active.Type === 'Intro' ? 'Пропустить интро ↑' :
                 episode ? 'Запуск следующей серии ↑' : 'Пропустить титры ↑';
-            if (window.FastTV) window.FastTV.skipLabel(skip.textContent);
         }
         skip.onclick = function (e) {
             e.stopPropagation();
             updateSkip();
-            if (!activeSegment || advancing) return;
+            if (!activeSegment || advancing || connecting) return;
             if (episode && activeSegment.Type === 'Outro') return ended();
             requestSeek(activeSegment.EndTicks / 1e7);
             updateSkip();
@@ -190,12 +272,24 @@ var player = (function () {
             e.stopPropagation();
             switch (e.keyCode) {
                 case 27: case 461: case 413: if (sync) sync.leave(); else finish(false); break;
-                case 13: case 32: case 179: if (!e.repeat && source) overlay.onclick(); break;
+                case 40:
+                    show();
+                    if (!together.disabled) together.focus();
+                    break;
+                case 13:
+                    if (document.activeElement === together) { if (!e.repeat) together.click(); break; }
+                    if (!e.repeat && source) overlay.onclick();
+                    break;
+                case 32: case 179: if (!e.repeat && source) overlay.onclick(); break;
                 case 415: toggle(false); break;
                 case 19: toggle(true); break;
                 case 37: case 412: requestSeek(video.currentTime - 10); break;
                 case 39: case 417: requestSeek(video.currentTime + 10); break;
-                case 38: if (!skip.hidden && !e.repeat) skip.click(); else show(); break;
+                case 38:
+                    if (document.activeElement === together) { overlay.focus(); show(); }
+                    else if (!skip.hidden && !e.repeat) skip.click();
+                    else show();
+                    break;
                 default: show();
             }
         };
@@ -205,6 +299,7 @@ var player = (function () {
         video.ontimeupdate = function () {
             if (!alive || !started || advancing || video.seeking) return;
             position = Math.round(video.currentTime * 1e7);
+            if (!bar.hidden && !dragging) timeline();
             if (sync) sync.tick();
             updateSkip();
         };
@@ -222,6 +317,7 @@ var player = (function () {
                 started = true;
                 if (episode && !sync) {
                     queue = tv.episodeQueue(item, 2).then(function (ids) {
+                        if (!alive || sync) return;
                         nextId = ids[1];
                         updateSkip();
                     });

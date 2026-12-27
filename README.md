@@ -8,7 +8,7 @@
 
 Browse with the remote, pick up where you left off, or watch together using SyncPlay.
 
-[**Download webOS IPK**](https://github.com/shehatesdenis/jellyfin-fast/releases/download/v1.6.2/org.jellyfin.webos.fast_1.6.2_all.ipk) · [**Download Android TV APK**](https://github.com/shehatesdenis/jellyfin-fast/releases/download/android-tv-v1.6.2/Jellyfin-Fast-Android-TV-1.6.2.apk)
+[**Download webOS IPK**](https://github.com/shehatesdenis/jellyfin-fast/releases/download/v1.6.3/org.jellyfin.webos.fast_1.6.3_all.ipk) · [**Download Android TV APK**](https://github.com/shehatesdenis/jellyfin-fast/releases/download/android-tv-v1.6.3/Jellyfin-Fast-Android-TV-1.6.3.apk)
 
 [Русская инструкция](FAST.md) · [Release notes](https://github.com/shehatesdenis/jellyfin-fast/releases) · [Build from source](#build-from-source)
 
@@ -16,8 +16,8 @@ Browse with the remote, pick up where you left off, or watch together using Sync
 
 | Device | Release | Source |
 | --- | --- | --- |
-| LG webOS TVs and projectors | [1.6.2 · IPK](https://github.com/shehatesdenis/jellyfin-fast/releases/tag/v1.6.2) | [main](https://github.com/shehatesdenis/jellyfin-fast/tree/main) |
-| Android TV and Google TV, Android 7.0 or later | [1.6.2 Preview · signed APK](https://github.com/shehatesdenis/jellyfin-fast/releases/tag/android-tv-v1.6.2) | [android-tv](https://github.com/shehatesdenis/jellyfin-fast/tree/android-tv) |
+| LG webOS TVs and projectors | [1.6.3 · IPK](https://github.com/shehatesdenis/jellyfin-fast/releases/tag/v1.6.3) | [main](https://github.com/shehatesdenis/jellyfin-fast/tree/main) |
+| Android TV and Google TV, Android 7.0 or later | [1.6.3 Preview · signed APK](https://github.com/shehatesdenis/jellyfin-fast/releases/tag/android-tv-v1.6.3) | [android-tv](https://github.com/shehatesdenis/jellyfin-fast/tree/android-tv) |
 
 Both editions use the same Russian-language catalogue. The grid displays up to 12 cards at a time and moves a single focus outline as you navigate. Android TV uses Media3 ExoPlayer. On webOS, the built-in player uses the device’s media engine.
 
@@ -33,7 +33,7 @@ Download the IPK above. Enable [Developer Mode](https://webostv.developer.lge.co
 
 Download the signed APK above, transfer it to your device and open it with a file manager. If prompted, allow that installer to install apps. You can revoke the permission afterwards. Keep Android System WebView up to date. The app ID is `org.jellyfin.fasttv`.
 
-With a paired device, you can also install or upgrade from a computer using `adb install -r Jellyfin-Fast-Android-TV-1.6.2.apk`.
+With a paired device, you can also install or upgrade from a computer using `adb install -r Jellyfin-Fast-Android-TV-1.6.3.apk`.
 
 ### Connect to Jellyfin
 
@@ -65,6 +65,8 @@ The app remembers your audio choice across seasons on this device for each serve
 | ![Movie details](docs/screens/details.jpg) | ![Audio track selection](docs/screens/audio.jpg) |
 
 ### SyncPlay
+
+During playback, press **Down**, then **OK** on SyncPlay to create a group at the current position. The group uses your viewer name. For a series, the following episodes are queued automatically. Press **Up** to leave the button without starting a group.
 
 Open **Профиль → SyncPlay** to create or join a group on the same Jellyfin server. Pick a movie or episode in the catalogue. Pause, resume, seek and skip apply to the group. Each viewer chooses their own audio track. Back during playback disconnects this TV.
 

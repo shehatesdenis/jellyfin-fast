@@ -13,7 +13,8 @@ var syncPlay = (function () {
         if (!remote && s.requested && tv.credentials()) tv.api('/SyncPlay/Leave', null, 'POST').catch(function () {});
         if (s.socket) s.socket.close();
         stopItem(s);
-        if (reason) tv.syncScreen(reason);
+        if (s.pending) s.pending.failed(reason);
+        else if (reason) tv.syncScreen(reason);
     }
     function stopItem(s, next) {
         if (!s.item) return;
@@ -39,9 +40,9 @@ var syncPlay = (function () {
             if (s.group) send(s, 'Ping', {Ping:ping});
         }).catch(function () { if (s === active) leave('Не удалось сверить часы с Jellyfin.'); });
     }
-    function join(base, groupId, name, joined) {
-        if (active) return;
-        var s = active = {offset:0, session:tv.credentials()};
+    function join(base, groupId, name, joined, pending) {
+        if (active) return pending && pending.failed('SyncPlay уже подключён.');
+        var s = active = {offset:0, session:tv.credentials(), pending:pending};
         var path = '/socket?ApiKey=' + encodeURIComponent(tv.credentials().AccessToken) +
             '&deviceId=' + encodeURIComponent(appInfo.deviceId);
         function disconnected() {
@@ -78,7 +79,8 @@ var syncPlay = (function () {
             if (message.MessageType !== 'SyncPlayGroupUpdate') return;
             switch (cmd.Type) {
                 case 'GroupJoined':
-                    clearTimeout(s.joinTimer);
+                    if (s.group) return;
+                    if (!s.pending) clearTimeout(s.joinTimer);
                     s.group = cmd.Data;
                     joined();
                     clock(s);
@@ -90,6 +92,17 @@ var syncPlay = (function () {
                     leave('Нет доступа к группе или выбранному видео.'); break;
             }
         };
+    }
+    function start(base, name, queueIds, ticks, connected, failed) {
+        var pending = {connected:connected, failed:failed};
+        join(base, null, name, function () {
+            var s = active;
+            queueIds.then(function (ids) {
+                if (active !== s || !s.pending) return;
+                pending.id = ids[0];
+                play(ids, ticks);
+            });
+        }, pending);
     }
     function play(ids, ticks, audio, sub) {
         var s = active;
@@ -106,10 +119,22 @@ var syncPlay = (function () {
         s.hasNext = data.PlayingItemIndex + 1 < data.Playlist.length;
         s.last = !s.hasNext && data.RepeatMode === 'RepeatNone';
         if (s.item && s.item.id === entry.PlaylistItemId && data.Reason !== 'NextItem' && data.Reason !== 'PreviousItem') return;
+        if (s.pending && entry.ItemId !== s.pending.id) return;
         stopItem(s, data.Reason === 'NextItem');
         var item = s.item = {id:entry.PlaylistItemId};
         var selection = s.selection && s.selection.id === entry.ItemId ? s.selection : {};
         s.selection = null;
+        function done(error) {
+            if (tv.credentials() === s.session) tv.playbackChanged();
+            if (s.item === item) leave(error ? 'Не удалось воспроизвести видео группы.' : null);
+        }
+        if (s.pending) {
+            clearTimeout(s.joinTimer);
+            var pending = s.pending;
+            s.pending = null;
+            pending.connected(controls(s, item), done);
+            return;
+        }
         tv.api('/Items/' + encodeURIComponent(entry.ItemId) + '?userId=' + tv.credentials().id +
             '&fields=MediaStreams,MediaSources').then(function (media) {
             if (s.item !== item) return;
@@ -117,10 +142,7 @@ var syncPlay = (function () {
             if (data.IsPlaying && isFinite(Date.parse(data.LastUpdate))) start += Math.max(0, Date.now() + s.offset - Date.parse(data.LastUpdate)) * 10000;
             var audio = 'audio' in selection ? selection.audio : tv.savedAudio(media);
             player.play(media, Math.round(start), audio, selection.sub == null ? -1 : selection.sub, false,
-                function (error) {
-                    if (tv.credentials() === s.session) tv.playbackChanged();
-                    if (s.item === item) leave(error ? 'Не удалось воспроизвести видео группы.' : null);
-                }, controls(s, item));
+                done, controls(s, item));
         }).catch(function () { if (s.item === item) leave('Не удалось открыть видео группы.'); });
     }
     function command(s, cmd) {
@@ -201,6 +223,9 @@ var syncPlay = (function () {
             leave:function () { leave(); tv.syncScreen(); }
         };
     }
+    document.addEventListener('visibilitychange', function () {
+        if (document.hidden && active && active.pending) leave();
+    });
     window.addEventListener('pagehide', function () { leave(); });
-    return {join:join, leave:leave, play:play, group:function () { return active && active.group; }};
+    return {start:start, join:join, leave:leave, play:play, group:function () { return active && !active.pending && active.group; }};
 }());

@@ -1045,6 +1045,10 @@ var tv = (function () {
         }, failed(key, function () { details(id, previous, selection, autoplay); }));
     }
 
-    return { episodeQueue:episodeQueue, networkSettings:networkSettings, playbackChanged:function () { playbackChanged = true; }, syncScreen:syncScreen, savedAudio:savedAudio, checkOnLaunch:checkOnLaunch, serverUpdates:serverUpdates, connect: connect, api: api, url: url, details: details, settings: settings, fullWeb: fullWeb,
+    function startSync(item, ticks, connected, failed) {
+        syncPlay.start(base, session.name, episodeQueue(item), ticks, connected, failed);
+    }
+
+    return { startSync:startSync, episodeQueue:episodeQueue, networkSettings:networkSettings, playbackChanged:function () { playbackChanged = true; }, syncScreen:syncScreen, savedAudio:savedAudio, checkOnLaunch:checkOnLaunch, serverUpdates:serverUpdates, connect: connect, api: api, url: url, details: details, settings: settings, fullWeb: fullWeb,
         credentials: function () { return session; } };
 }());
