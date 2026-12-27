@@ -67,7 +67,15 @@ const profile = {server:'demo',jellyfin:'https://library.test',local:'https://li
                         await new Promise(resolve=>setTimeout(resolve,0));
                         if (action==='ended') window.androidPlayback(ticket,'ended',25000,25000);
                         else {
-                            window.androidPlayback(ticket,'timeupdate',16000,25000);
+                            if (action==='next') {
+                                FastTV.checkCredits = (id,ms)=>log.push(ms);
+                                window.androidPlayback(ticket,'timeupdate',16000,25000);
+                                window.androidCredits(ticket,16000,false);
+                                if (!document.querySelector('#cinema button').hidden) throw Error('early prompt');
+                                window.androidPlayback(ticket,'timeupdate',22000,25000);
+                                window.androidCredits(ticket,22000,true);
+                                delete FastTV.checkCredits;
+                            } else window.androidPlayback(ticket,'timeupdate',16000,25000);
                             androidKey(action==='next'?38:27,false);
                         }
                         log.push(await finished);
@@ -75,7 +83,7 @@ const profile = {server:'demo',jellyfin:'https://library.test',local:'https://li
                     return log;
                 });
                 assert.deepEqual(events,['Пропустить интро ↑',6000,'',16000,'Пропустить титры ↑',21000,'',
-                    'Пропустить интро ↑','Запуск следующей серии ↑',[false,250000000,'ep2'],
+                    'Пропустить интро ↑',16000,'',22000,'Запуск следующей серии ↑',[false,250000000,'ep2'],
                     'Пропустить интро ↑',[false,250000000,'ep2'],
                     'Пропустить интро ↑','Запуск следующей серии ↑',[false,160000000,null]]);
             } else {

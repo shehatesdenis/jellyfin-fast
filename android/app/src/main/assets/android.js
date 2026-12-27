@@ -70,7 +70,26 @@
     };
     window.androidVideo = function () {
         var pos = 0, playing = false, started = false, id = ++serial;
+        var checking = false, creditsAt;
+        window.androidCredits = function (ticket, ms, dark) {
+            if (ticket !== id) return;
+            checking = false;
+            if (dark && Math.abs(pos - ms / 1000) < 1.5) {
+                creditsAt = ms / 1000;
+                if (video.ontimeupdate) video.ontimeupdate();
+            }
+        };
         var video = {
+            // A marker can include the last scene. Look for the fade, but bound the
+            // delay for credits over live footage or devices without surface access.
+            creditsReady:function (start) {
+                if (!FastTV.checkCredits || pos >= start + 10 || pos >= creditsAt) return true;
+                if (!checking) {
+                    checking = true;
+                    FastTV.checkCredits(id, Math.round(pos * 1000));
+                }
+                return false;
+            },
             readyState: 0, duration: 0, seeking: false, paused: true,
             get currentTime() { return pos; },
             set currentTime(t) { pos = t; FastTV.seek(id, Math.round(t * 1000)); },
@@ -82,7 +101,7 @@
             },
             pause:function () { video.paused = true; if (started) FastTV.pause(id, true); },
             removeAttribute:function () { FastTV.stop(id); },
-            load:function () { window.androidPlayback = null; }
+            load:function () { window.androidPlayback = window.androidCredits = null; }
         };
         window.androidPlayback = function (ticket, event, ms, length) {
             if (ticket !== id) return;

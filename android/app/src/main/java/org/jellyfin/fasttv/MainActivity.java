@@ -2,6 +2,7 @@
 package org.jellyfin.fasttv;
 
 import android.app.Activity;
+import android.graphics.Bitmap;
 import android.graphics.Color;
 import android.net.Uri;
 import android.os.*;
@@ -283,6 +284,36 @@ public final class MainActivity extends Activity {
                 ui.removeCallbacks(hide);
                 if (!paused) ui.postDelayed(hide, 3000);
             });
+        }
+        @JavascriptInterface public void checkCredits(int id, long ms) {
+            ui.post(() -> {
+                if (player == null || ticket != id) return;
+                View view = surface.getVideoSurfaceView();
+                if (view instanceof SurfaceView) {
+                    Bitmap sample = Bitmap.createBitmap(32, 18, Bitmap.Config.ARGB_8888);
+                    try {
+                        PixelCopy.request((SurfaceView) view, sample, result -> {
+                            int black = 0;
+                            if (result == PixelCopy.SUCCESS) {
+                                for (int y = 0; y < 18; y++) for (int x = 0; x < 32; x++) {
+                                    int rgb = sample.getPixel(x, y);
+                                    if (Color.red(rgb) < 22 && Color.green(rgb) < 22 && Color.blue(rgb) < 22) black++;
+                                }
+                            }
+                            sample.recycle();
+                            creditsResult(id, ms, result != PixelCopy.SUCCESS || black >= 520);
+                        }, ui);
+                        return;
+                    } catch (IllegalArgumentException unavailable) {
+                        sample.recycle();
+                    }
+                }
+                creditsResult(id, ms, true);
+            });
+        }
+        private void creditsResult(int id, long ms, boolean ready) {
+            if (player != null && id == ticket)
+                js("window.androidCredits && androidCredits(" + id + "," + ms + "," + ready + ")");
         }
         @JavascriptInterface public void skipLabel(String text) {
             ui.post(() -> {

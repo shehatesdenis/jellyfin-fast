@@ -8,7 +8,9 @@ const fs = require('node:fs');
         page.setDefaultTimeout(4500);
         const errors = [], calls = [];
         let authorized = false, downloaded = false, stoppedAttempts = 0;
-        let finishedEpisode = false;
+        let releaseAvatar;
+        const avatarReady = new Promise(resolve=>{ releaseAvatar = resolve; });
+        let finishedEpisode = false, failDetails = false, failPlayback = false;
         page.on('pageerror', err => { errors.push(err.message); console.error(err.message); });
         const item = { Id:'a', Name:'Тест', Type:'Movie', UserData:{ PlaybackPositionTicks:20000000 }, RunTimeTicks:250000000 };
         await page.route('**/*', async route => {
@@ -26,6 +28,20 @@ const fs = require('node:fs');
                 ParentIndexNumber:season, IndexNumber:number, UserData:userData,
                 ImageTags:{Primary:'frame'},SeriesPrimaryImageTag:userData?'series-art':undefined
             });
+            if (p==='/Users/me/Images/Primary') {
+                assert.equal(u.searchParams.get('maxWidth'),'180');
+                assert.equal(u.searchParams.get('maxHeight'),'180');
+                await avatarReady;
+                return route.fulfill({headers,path:'frontend/submission-icon.png'});
+            }
+            if (p==='/Items/ep3' && failDetails) {
+                failDetails = false;
+                return route.fulfill({status:503,headers});
+            }
+            if (p==='/Items/ep3/PlaybackInfo' && failPlayback) {
+                failPlayback = false;
+                return route.fulfill({status:502,headers});
+            }
             if(p==='/System/Info/Public') json={Id:'server',ServerName:'Test'};
             else if(p==='/pair/v1/new') json={ticket:'fixture',secret:'private-fixture'};
             else if(p==='/pair/v1/poll') json=authorized ? {User:{Id:'me',Name:'Test'},AccessToken:'test'} : {pending:true};
@@ -266,9 +282,17 @@ const fs = require('node:fs');
         await key('ArrowRight');
         await skip.waitFor({state:'visible'});
         assert.equal(await skip.textContent(),'Запуск следующей серии ↑');
+        for (const [time,visible] of [[14.99,false],[15,true],[22,true]]) {
+            await page.evaluate(t=>{document.querySelector('video').currentTime=t;},time);
+            await page.waitForFunction(()=>!document.querySelector('video').seeking);
+            assert.equal(await skip.isVisible(),visible);
+        }
+        failDetails = failPlayback = true;
         await key('ArrowUp');
         await page.waitForFunction(()=>document.querySelector('video')?.currentTime>0 && document.querySelector('video').currentTime<2);
-        assert.equal(calls.filter(([p])=>p==='/Items/ep3/PlaybackInfo').length,2);
+        const requests=calls.filter(([p])=>p==='/Items/ep3/PlaybackInfo');
+        assert.equal(requests.length,3);
+        assert.equal(JSON.parse(requests.at(-1)[1]).AllowVideoStreamCopy,false);
         const ended=JSON.parse(calls.filter(([p])=>p==='/Sessions/Playing/Stopped').at(-1)[1]);
         assert.equal(ended.ItemId,'ep2');
         assert.equal(ended.PositionTicks,item.RunTimeTicks);
@@ -289,6 +313,14 @@ const fs = require('node:fs');
             await page.getByText(text,{exact:true}).waitFor();
         }
         await click('Профиль');
+        await key('ArrowDown');
+        assert.match(await page.locator('#screen button:focus').textContent(),/SyncPlay/);
+        releaseAvatar();
+        await page.waitForFunction(()=>document.querySelector('.avatar img')?.naturalWidth>0);
+        await key('Escape');
+        await click('Профиль');
+        await page.waitForFunction(()=>document.querySelector('.avatar img')?.naturalWidth>0);
+        assert.equal(calls.filter(([p])=>p==='/Users/me/Images/Primary').length,1);
         await click('Войти через Authentik');
         await page.waitForFunction(()=>document.querySelector('#screen img')?.naturalWidth>0);
         assert.equal(await page.locator('#screen h2').count(),0);

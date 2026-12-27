@@ -2,8 +2,8 @@
 
 | Устройство | Установочный файл | Исходный код |
 | --- | --- | --- |
-| Телевизоры и проекторы LG с webOS | [Скачать IPK 1.6.1](https://github.com/shehatesdenis/jellyfin-fast/releases/download/v1.6.1/org.jellyfin.webos.fast_1.6.1_all.ipk) | [main](https://github.com/shehatesdenis/jellyfin-fast/tree/main) |
-| Android TV и Google TV с Android 7.0 или новее | [Скачать подписанный APK 1.6.1 Preview](https://github.com/shehatesdenis/jellyfin-fast/releases/download/android-tv-v1.6.1/Jellyfin-Fast-Android-TV-1.6.1.apk) | [android-tv](https://github.com/shehatesdenis/jellyfin-fast/tree/android-tv) |
+| Телевизоры и проекторы LG с webOS | [Скачать IPK 1.6.2](https://github.com/shehatesdenis/jellyfin-fast/releases/download/v1.6.2/org.jellyfin.webos.fast_1.6.2_all.ipk) | [main](https://github.com/shehatesdenis/jellyfin-fast/tree/main) |
+| Android TV и Google TV с Android 7.0 или новее | [Скачать подписанный APK 1.6.2 Preview](https://github.com/shehatesdenis/jellyfin-fast/releases/download/android-tv-v1.6.2/Jellyfin-Fast-Android-TV-1.6.2.apk) | [android-tv](https://github.com/shehatesdenis/jellyfin-fast/tree/android-tv) |
 
 ## Установка на webOS
 
@@ -11,7 +11,7 @@
 
 ## Установка на Android TV и Google TV
 
-Перенесите APK на телевизор или приставку и откройте его в файловом менеджере. Если Android запросит разрешение на установку приложений из этого источника, разрешите установку для файлового менеджера. После установки разрешение можно отозвать. Для обновления через ADB на сопряжённом устройстве выполните `adb install -r Jellyfin-Fast-Android-TV-1.6.1.apk`. Идентификатор приложения — `org.jellyfin.fasttv`.
+Перенесите APK на телевизор или приставку и откройте его в файловом менеджере. Если Android запросит разрешение на установку приложений из этого источника, разрешите установку для файлового менеджера. После установки разрешение можно отозвать. Для обновления через ADB на сопряжённом устройстве выполните `adb install -r Jellyfin-Fast-Android-TV-1.6.2.apk`. Идентификатор приложения — `org.jellyfin.fasttv`.
 
 ## Первое подключение
 

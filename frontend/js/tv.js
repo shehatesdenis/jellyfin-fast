@@ -154,41 +154,62 @@ var tv = (function () {
             tag:user.PrimaryImageTag, deviceId:appInfo.deviceId});
     }
 
+    var avatars = new WeakMap();
     function avatar(parent, account) {
         var badge = document.createElement('span');
         badge.className = 'avatar';
         badge.textContent = (account.name || '?').slice(0,1).toUpperCase();
         parent.insertBefore(badge, parent.firstChild);
-        var req = new XMLHttpRequest();
-        function load(path) {
-            req.open('GET', url(path));
-            req.setRequestHeader('Authorization', authorization(account));
-            req.responseType = 'blob';
-            req.timeout = 8000;
-            req.send();
+        var cached = avatars.get(account);
+        if (!cached || cached.tag !== account.tag) {
+            cached = {tag:account.tag, image:loadAvatar(account)};
+            avatars.set(account, cached);
         }
-        var legacy = false;
-        req.onload = function () {
-            if (!document.body.contains(badge)) return;
-            if (req.status === 404 && account.tag && !legacy) {
-                legacy = true;
-                return load('/Users/' + encodeURIComponent(account.id) + '/Images/Primary?maxWidth=180');
-            }
-            if (req.status !== 200 || !req.response ||
-                    !/^image\//i.test(req.response.type) || req.response.size > 8388608) return;
-            var img = document.createElement('img');
-            img.alt = '';
-            var objectUrl = URL.createObjectURL(req.response);
-            img.onerror = function () { URL.revokeObjectURL(objectUrl); };
-            img.onload = function () {
-                URL.revokeObjectURL(objectUrl);
+        cached.image.then(function (img) {
+            if (!img) {
+                if (avatars.get(account) === cached) avatars.delete(account);
+            } else if (document.body.contains(badge)) {
                 badge.textContent = '';
                 badge.appendChild(img);
+            }
+        });
+    }
+
+    function loadAvatar(account) {
+        return new Promise(function (resolve) {
+            var req = new XMLHttpRequest();
+            var id = encodeURIComponent(account.id);
+            var tag = account.tag ? '&tag=' + encodeURIComponent(account.tag) : '';
+            function load(path) {
+                req.open('GET', url(path + tag));
+                req.setRequestHeader('Authorization', authorization(account));
+                req.responseType = 'blob';
+                req.timeout = 8000;
+                req.send();
+            }
+            var fallback = false;
+            req.onerror = req.ontimeout = req.onabort = function () { resolve(null); };
+            req.onload = function () {
+                if (req.status === 404 && !fallback) {
+                    fallback = true;
+                    return load('/UserImage?userId=' + id);
+                }
+                if (req.status !== 200 || !req.response ||
+                        !/^image\//i.test(req.response.type) || req.response.size > 1048576) return resolve(null);
+                var img = document.createElement('img');
+                img.alt = '';
+                img.decoding = 'async';
+                var objectUrl = URL.createObjectURL(req.response);
+                img.onload = img.onerror = function () {
+                    URL.revokeObjectURL(objectUrl);
+                    img.onload = img.onerror = null;
+                    resolve(img.naturalWidth ? img : null);
+                };
+                img.src = objectUrl;
             };
-            img.src = objectUrl;
-        };
-        load('/UserImage?userId=' + encodeURIComponent(account.id) +
-            (account.tag ? '&tag=' + encodeURIComponent(account.tag) : ''));
+            // Only the legacy image endpoint accepts thumbnail dimensions.
+            load('/Users/' + id + '/Images/Primary?maxWidth=180&maxHeight=180');
+        });
     }
 
     function selectViewer(account) {
@@ -663,9 +684,9 @@ var tv = (function () {
     function settings() {
         screen(session.name);
         panel.className = 'profile';
-        avatar(panel.firstChild, session);
         node('p', base);
         btn('К каталогу', close);
+        avatar(panel.firstChild, session);
         btn('SyncPlay · ' + (syncPlay.group() ? syncPlay.group().GroupName : 'Совместный просмотр'), function () { syncScreen(); });
         btn('Кто смотрит?', function () { chooseViewer(); });
         btn('Добавить аккаунт', function () { login(); });
@@ -903,7 +924,13 @@ var tv = (function () {
         var key = screen(autoplay ? 'Запуск следующей серии…' : 'Загрузка…', previous);
         btn('Назад', back);
         function reload() { details(id, previous, selection); }
-        api('/Items/' + encodeURIComponent(id) + '?userId=' + session.id + '&fields=MediaStreams,MediaSources,Overview').then(function (item) {
+        var path = '/Items/' + encodeURIComponent(id) + '?userId=' + session.id + '&fields=MediaStreams,MediaSources,Overview';
+        var request = api(path);
+        if (autoplay) request = request.catch(function (status) {
+            if (key === revision && !document.hidden && (status === 0 || status >= 500)) return api(path);
+            throw status;
+        });
+        request.then(function (item) {
             if (key !== revision) return;
             panel.firstChild.textContent = item.Name;
             var poster = node('img');
@@ -916,7 +943,7 @@ var tv = (function () {
                 btn('Сезоны и серии', function () { listing(item, null, 0, reload); }).focus();
             } else {
                 var subtitle = -1, problem = node('p'), playing = false;
-                function play(start, force) {
+                function play(start, force, transitioning) {
                     if (playing) return;
                     playing = true;
                     var group = syncPlay.group();
@@ -930,7 +957,7 @@ var tv = (function () {
                         return;
                     }
                     problem.textContent = 'Подготовка видео…';
-                    player.play(item, start, selection.audio, subtitle, force, function (error, ticks, saveStop, nextId) {
+                    player.play(item, start, selection.audio, subtitle, force, function (error, ticks, saveStop, nextId, started) {
                         if (revision !== key) return;
                         function saved() {
                             playbackChanged = true;
@@ -955,6 +982,7 @@ var tv = (function () {
                         }
                         playing = false;
                         if (!error) return saved();
+                        if (transitioning && !started && !document.hidden) return play(0, true);
                         problem.textContent = 'Не удалось воспроизвести видео';
                         if (!force) btn('Попробовать через сервер', function () { play(ticks, true); }).focus();
                     });
@@ -992,7 +1020,7 @@ var tv = (function () {
                     }
                     showSubtitle();
                 }
-                if (autoplay && item.Type === 'Episode' && !document.hidden && !syncPlay.group()) play(0);
+                if (autoplay && item.Type === 'Episode' && !document.hidden && !syncPlay.group()) play(0, false, true);
             }
             function favorite() { return state.IsFavorite ? 'Убрать из избранного' : 'В избранное'; }
             var saving = false;
@@ -1014,7 +1042,7 @@ var tv = (function () {
                 });
             }
             node('p', item.Overview);
-        }, failed(key, reload));
+        }, failed(key, function () { details(id, previous, selection, autoplay); }));
     }
 
     return { episodeQueue:episodeQueue, networkSettings:networkSettings, playbackChanged:function () { playbackChanged = true; }, syncScreen:syncScreen, savedAudio:savedAudio, checkOnLaunch:checkOnLaunch, serverUpdates:serverUpdates, connect: connect, api: api, url: url, details: details, settings: settings, fullWeb: fullWeb,
