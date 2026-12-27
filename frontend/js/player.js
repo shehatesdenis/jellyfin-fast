@@ -102,8 +102,12 @@ var player = (function () {
             } else remove();
             if (error || !stopped) {
                 if (stopped) stopped.catch(function () {});
-                return done(error, position);
+                return done(error, position, null, null, started);
             }
+            if (advance) stopped = stopped.catch(function (status) {
+                if (advance && status >= 500) return saveStop();
+                throw status;
+            });
             var saved = stopped.then(function () {}, function () { return saveStop; });
             Promise.all([saved, advance && queue]).then(function (result) {
                 remove();
@@ -156,12 +160,15 @@ var player = (function () {
             var active;
             for (var i = 0; i < segments.length; i++) {
                 var part = segments[i];
-                if (ticks >= part.StartTicks && ticks < part.EndTicks) { active = part; break; }
+                if (ticks < part.StartTicks) continue;
+                if (episode && part.Type === 'Outro') {
+                    if (!(sync ? sync.hasNext() : nextId)) continue;
+                    if (video.creditsReady && !video.creditsReady(part.StartTicks / 1e7)) continue;
+                } else if (ticks >= part.EndTicks) continue;
+                active = part;
+                break;
             }
-            if (active && active.Type === 'Outro') {
-                var canAdvance = episode && (sync ? sync.hasNext() : nextId);
-                if (item.Type !== 'Movie' && !canAdvance) active = null;
-            }
+            if (active && active.Type === 'Outro' && !episode && item.Type !== 'Movie') active = null;
             if (active === activeSegment) return;
             activeSegment = active;
             skip.hidden = !active;
